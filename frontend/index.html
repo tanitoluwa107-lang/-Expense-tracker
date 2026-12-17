@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Expense Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { background: #f1f5f9; margin: 0; padding: 30px 15px; }
+    .card { background: white; max-width: 620px; margin: auto; padding: 28px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+    h1 { margin: 0 0 5px; color: #0f172a; }
+    .subtitle { color: #64748b; margin-bottom: 20px; }
+    #total { background: #2563eb; color: white; padding: 18px; border-radius: 12px; font-size: 24px; font-weight: bold; margin-bottom: 20px; }
+    input, select { width: 100%; padding: 12px; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 15px; }
+    button { width: 100%; padding: 13px; margin-top: 8px; background: #16a34a; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    button:hover { background: #15803d; }
+    h3 { margin-top: 28px; color: #0f172a; }
+    .expense { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 10px; margin: 8px 0; }
+    .amount { font-weight: bold; color: #0f172a; }
+    .meta { color: #64748b; font-size: 13px; }
+    .delete { width: auto; background: #ef4444; padding: 8px 12px; margin: 0; font-size: 13px; }
+    .delete:hover { background: #dc2626; }
+    #chartBox { max-width: 340px; margin: 15px auto; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>💰 Expense Tracker</h1>
+    <div class="subtitle">Track where your money goes</div>
+    <div id="total">Total: ₦0</div>
+
+    <input id="amount" type="number" placeholder="Amount e.g. 500">
+    <select id="category">
+      <option>Food</option>
+      <option>Transport</option>
+      <option>Shopping</option>
+      <option>Bills</option>
+      <option>Other</option>
+    </select>
+    <input id="date" type="date">
+    <input id="note" placeholder="Note (optional) e.g. lunch">
+    <button onclick="addExpense()">Add Expense</button>
+
+    <h3>Spending by Category</h3>
+    <div id="chartBox"><canvas id="myChart"></canvas></div>
+
+    <h3>Filter by Category</h3>
+    <select id="filter" onchange="loadExpenses()">
+      <option value="">All</option>
+      <option>Food</option>
+      <option>Transport</option>
+      <option>Shopping</option>
+      <option>Bills</option>
+      <option>Other</option>
+    </select>
+
+    <div id="list"></div>
+  </div>
+
+  <script>
+    const API = "http://127.0.0.1:5000";
+    let chart;
+
+    async function loadExpenses() {
+      const cat = document.getElementById("filter").value;
+      const url = cat ? `${API}/expenses?category=${cat}` : `${API}/expenses`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      document.getElementById("list").innerHTML = data.map(e => `
+        <div class="expense">
+          <div>
+            <div class="amount">₦${e.amount} - ${e.category}</div>
+            <div class="meta">${e.date} ${e.note}</div>
+          </div>
+          <button class="delete" onclick="deleteExpense('${e.id}')">Delete</button>
+        </div>
+      `).join("");
+
+      const sumRes = await fetch(`${API}/summary`);
+      const sum = await sumRes.json();
+      document.getElementById("total").innerText = "Total: ₦" + sum.total;
+
+      const labels = Object.keys(sum.by_category);
+      const values = Object.values(sum.by_category);
+
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById("myChart"), {
+        type: "doughnut",
+        data: {
+          labels: labels,
+          datasets: [{
+            data: values,
+            backgroundColor: ["#2563eb", "#16a34a", "#f59e0b", "#ef4444", "#8b5cf6"]
+          }]
+        }
+      });
+    }
+
+    async function addExpense() {
+      await fetch(`${API}/expenses`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          amount: document.getElementById("amount").value,
+          category: document.getElementById("category").value,
+          date: document.getElementById("date").value,
+          note: document.getElementById("note").value
+        })
+      });
+      loadExpenses();
+    }
+
+    async function deleteExpense(id) {
+      await fetch(`${API}/expenses/${id}`, {method: "DELETE"});
+      loadExpenses();
+    }
+
+    loadExpenses();
+  </script>
+</body>
+</html>
