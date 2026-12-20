@@ -7,8 +7,7 @@ import os
 app = Flask(__name__)
 CORS(app)
 
-DATA_FILE = "expenses.json"
-
+DATA_FILE = os.path.join(os.path.dirname(__file__), "expenses.json")
 def load_expenses():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r") as f:
@@ -62,5 +61,6 @@ def summary():
     return jsonify({"total": total, "by_category": by_category})
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
     
